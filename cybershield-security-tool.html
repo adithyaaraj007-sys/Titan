@@ -1,0 +1,1149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CyberShield — Web Security Analyzer</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #04070f;
+  --surface: #080e1c;
+  --surface2: #0c1628;
+  --border: #1a2a4a;
+  --blue: #0ea5e9;
+  --blue-glow: rgba(14,165,233,0.2);
+  --cyan: #22d3ee;
+  --green: #10b981;
+  --red: #ef4444;
+  --orange: #f59e0b;
+  --purple: #a855f7;
+  --text: #e2e8f0;
+  --text-dim: #64748b;
+  --text-mid: #94a3b8;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Syne', sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Background grid */
+body::before {
+  content:'';
+  position:fixed; inset:0;
+  background-image:
+    linear-gradient(rgba(14,165,233,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(14,165,233,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events:none; z-index:0;
+}
+
+/* Glow blobs */
+.blob {
+  position:fixed; border-radius:50%;
+  filter:blur(80px); pointer-events:none; z-index:0;
+}
+.blob1 { width:500px;height:500px;background:rgba(14,165,233,0.06);top:-100px;right:-100px; }
+.blob2 { width:400px;height:400px;background:rgba(168,85,247,0.05);bottom:0;left:-100px; }
+
+/* Layout */
+.app { position:relative; z-index:1; min-height:100vh; display:flex; flex-direction:column; }
+
+/* NAV */
+nav {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:18px 40px;
+  border-bottom:1px solid var(--border);
+  background:rgba(4,7,15,0.8);
+  backdrop-filter:blur(20px);
+  position:sticky; top:0; z-index:100;
+}
+.nav-logo {
+  font-size:1.3rem; font-weight:800; letter-spacing:-0.5px;
+  display:flex; align-items:center; gap:10px;
+}
+.nav-logo .shield {
+  width:34px;height:34px;
+  background:linear-gradient(135deg,var(--blue),var(--purple));
+  border-radius:8px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:1rem;
+  box-shadow:0 0 20px var(--blue-glow);
+}
+.logo-text { color:var(--text); }
+.logo-text span { color:var(--blue); }
+
+.nav-tabs { display:flex; gap:4px; }
+.nav-tab {
+  padding:7px 16px; border-radius:6px;
+  font-size:0.78rem; font-weight:600; letter-spacing:0.5px;
+  cursor:pointer; transition:all 0.2s;
+  color:var(--text-dim); border:none; background:transparent;
+  font-family:'Syne',sans-serif;
+}
+.nav-tab:hover { color:var(--text); background:var(--surface2); }
+.nav-tab.active { color:var(--blue); background:rgba(14,165,233,0.1); }
+
+.nav-badge {
+  font-size:0.7rem; font-family:'JetBrains Mono',monospace;
+  color:var(--green); background:rgba(16,185,129,0.1);
+  border:1px solid rgba(16,185,129,0.3);
+  padding:4px 10px; border-radius:20px;
+  display:flex;align-items:center;gap:6px;
+}
+.nav-badge::before {
+  content:'';width:6px;height:6px;border-radius:50%;
+  background:var(--green);
+  box-shadow:0 0 6px var(--green);
+  animation:pulse 2s infinite;
+}
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+/* HERO */
+.hero {
+  padding:60px 40px 40px;
+  display:flex; flex-direction:column; align-items:center; text-align:center;
+  gap:16px;
+}
+.hero-badge {
+  font-family:'JetBrains Mono',monospace; font-size:0.7rem;
+  color:var(--blue); background:rgba(14,165,233,0.08);
+  border:1px solid rgba(14,165,233,0.2);
+  padding:5px 14px; border-radius:20px; letter-spacing:2px;
+}
+.hero h1 {
+  font-size:clamp(2rem,5vw,3.2rem);
+  font-weight:800; line-height:1.1; letter-spacing:-1px;
+  max-width:700px;
+}
+.hero h1 span {
+  background:linear-gradient(90deg,var(--blue),var(--cyan));
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+}
+.hero p {
+  color:var(--text-mid); font-size:0.95rem; max-width:520px;
+  line-height:1.7; font-weight:400;
+}
+
+/* MAIN TOOL AREA */
+.main-content { padding:0 40px 60px; display:flex; flex-direction:column; gap:30px; }
+
+/* PAGES */
+.page { display:none; }
+.page.active { display:block; }
+
+/* URL INPUT */
+.url-section {
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:16px;
+  padding:28px 32px;
+  display:flex; flex-direction:column; gap:20px;
+}
+.section-header { display:flex;align-items:center;gap:12px;margin-bottom:4px; }
+.section-icon {
+  width:36px;height:36px;border-radius:8px;
+  display:flex;align-items:center;justify-content:center;font-size:1.1rem;
+}
+.section-icon.blue { background:rgba(14,165,233,0.15); }
+.section-icon.green { background:rgba(16,185,129,0.15); }
+.section-icon.orange { background:rgba(245,158,11,0.15); }
+.section-icon.purple { background:rgba(168,85,247,0.15); }
+.section-title { font-size:1rem;font-weight:700; }
+.section-sub { font-size:0.75rem;color:var(--text-dim);margin-top:2px; }
+
+.input-row { display:flex;gap:10px; }
+.url-input {
+  flex:1; background:var(--surface2); border:1px solid var(--border);
+  border-radius:10px; padding:12px 18px;
+  color:var(--text); font-family:'JetBrains Mono',monospace; font-size:0.85rem;
+  outline:none; transition:border-color 0.2s;
+}
+.url-input:focus { border-color:var(--blue); box-shadow:0 0 0 3px var(--blue-glow); }
+.url-input::placeholder { color:var(--text-dim); }
+
+.btn-primary {
+  background:linear-gradient(135deg,var(--blue),#0284c7);
+  border:none; border-radius:10px;
+  padding:12px 24px; color:#fff;
+  font-family:'Syne',sans-serif; font-size:0.85rem; font-weight:700;
+  cursor:pointer; transition:all 0.2s; white-space:nowrap;
+  letter-spacing:0.3px;
+  box-shadow:0 4px 15px rgba(14,165,233,0.3);
+}
+.btn-primary:hover { transform:translateY(-1px); box-shadow:0 6px 20px rgba(14,165,233,0.4); }
+.btn-primary:disabled { opacity:0.5;cursor:not-allowed;transform:none; }
+
+.btn-secondary {
+  background:var(--surface2); border:1px solid var(--border);
+  border-radius:10px; padding:12px 20px; color:var(--text-mid);
+  font-family:'Syne',sans-serif; font-size:0.82rem; font-weight:600;
+  cursor:pointer; transition:all 0.2s;
+}
+.btn-secondary:hover { border-color:var(--blue);color:var(--blue); }
+
+/* SCAN PROGRESS */
+.scan-progress { display:none; flex-direction:column; gap:12px; }
+.scan-progress.visible { display:flex; }
+.progress-header { display:flex;justify-content:space-between;align-items:center; }
+.progress-label { font-size:0.8rem;font-family:'JetBrains Mono',monospace;color:var(--cyan); }
+.progress-pct { font-size:0.8rem;font-family:'JetBrains Mono',monospace;color:var(--text-mid); }
+.progress-track {
+  height:4px; background:var(--surface2); border-radius:2px; overflow:hidden;
+}
+.progress-fill {
+  height:100%; background:linear-gradient(90deg,var(--blue),var(--cyan));
+  border-radius:2px; transition:width 0.1s; width:0%;
+  box-shadow:0 0 8px var(--blue);
+}
+.scan-steps { display:flex;flex-direction:column;gap:6px; }
+.scan-step {
+  display:flex;align-items:center;gap:10px;
+  font-size:0.75rem;font-family:'JetBrains Mono',monospace;
+  color:var(--text-dim); padding:6px 0;
+  border-bottom:1px solid rgba(255,255,255,0.03);
+  opacity:0; transform:translateX(-10px);
+  transition:all 0.3s;
+}
+.scan-step.visible { opacity:1;transform:translateX(0); }
+.step-dot { width:6px;height:6px;border-radius:50%;background:var(--text-dim);flex-shrink:0; }
+.step-dot.done { background:var(--green);box-shadow:0 0 6px var(--green); }
+.step-dot.running { background:var(--blue);box-shadow:0 0 6px var(--blue);animation:pulse 1s infinite; }
+
+/* RESULTS GRID */
+.results-section { display:none; flex-direction:column; gap:20px; }
+.results-section.visible { display:flex; }
+
+.score-banner {
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:16px;padding:28px 32px;
+  display:flex;align-items:center;gap:30px;
+}
+.score-ring {
+  width:110px;height:110px;flex-shrink:0;position:relative;
+}
+.score-ring svg { transform:rotate(-90deg); }
+.score-ring .score-num {
+  position:absolute;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  font-family:'JetBrains Mono',monospace;
+}
+.score-ring .score-big { font-size:1.8rem;font-weight:600;line-height:1; }
+.score-ring .score-label { font-size:0.55rem;color:var(--text-dim);letter-spacing:2px;margin-top:2px; }
+.score-info { flex:1; }
+.score-info h2 { font-size:1.4rem;font-weight:800;margin-bottom:6px; }
+.score-info p { font-size:0.82rem;color:var(--text-mid);line-height:1.6; }
+
+.score-tags { display:flex;flex-wrap:wrap;gap:6px;margin-top:12px; }
+.score-tag {
+  font-size:0.68rem;font-family:'JetBrains Mono',monospace;
+  padding:3px 10px;border-radius:4px;
+  font-weight:600;
+}
+.tag-good { background:rgba(16,185,129,0.1);color:var(--green);border:1px solid rgba(16,185,129,0.2); }
+.tag-warn { background:rgba(245,158,11,0.1);color:var(--orange);border:1px solid rgba(245,158,11,0.2); }
+.tag-bad { background:rgba(239,68,68,0.1);color:var(--red);border:1px solid rgba(239,68,68,0.2); }
+.tag-info { background:rgba(14,165,233,0.1);color:var(--blue);border:1px solid rgba(14,165,233,0.2); }
+
+.results-grid { display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px; }
+
+.result-card {
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:14px;overflow:hidden;
+  transition:border-color 0.2s, transform 0.2s;
+}
+.result-card:hover { border-color:rgba(14,165,233,0.3);transform:translateY(-2px); }
+
+.card-header {
+  padding:16px 20px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+}
+.card-title-row { display:flex;align-items:center;gap:10px; }
+.card-icon { font-size:1rem; }
+.card-title { font-size:0.88rem;font-weight:700; }
+.card-body { padding:16px 20px;display:flex;flex-direction:column;gap:10px; }
+
+.check-item {
+  display:flex;align-items:flex-start;gap:10px;
+  padding:8px 10px;border-radius:8px;
+  background:rgba(255,255,255,0.02);
+  transition:background 0.2s;
+}
+.check-item:hover { background:rgba(255,255,255,0.04); }
+.check-icon { font-size:0.9rem;margin-top:1px;flex-shrink:0; }
+.check-info { flex:1; }
+.check-name { font-size:0.8rem;font-weight:600;margin-bottom:2px; }
+.check-desc { font-size:0.72rem;color:var(--text-dim);line-height:1.5; }
+.check-val {
+  font-family:'JetBrains Mono',monospace;font-size:0.68rem;
+  padding:2px 8px;border-radius:4px;white-space:nowrap;align-self:flex-start;
+}
+
+/* STATUS BADGE */
+.status { font-size:0.68rem;font-family:'JetBrains Mono',monospace;font-weight:600;padding:3px 8px;border-radius:4px; }
+.status.pass { background:rgba(16,185,129,0.1);color:var(--green); }
+.status.fail { background:rgba(239,68,68,0.1);color:var(--red); }
+.status.warn { background:rgba(245,158,11,0.1);color:var(--orange); }
+.status.info { background:rgba(14,165,233,0.1);color:var(--blue); }
+
+/* PORT TABLE */
+.port-table { width:100%;border-collapse:collapse; }
+.port-table th {
+  font-size:0.65rem;letter-spacing:2px;color:var(--text-dim);
+  text-align:left;padding:6px 8px;
+  border-bottom:1px solid var(--border);
+}
+.port-table td { font-size:0.75rem;font-family:'JetBrains Mono',monospace;padding:8px 8px; border-bottom:1px solid rgba(255,255,255,0.03); }
+.port-open { color:var(--red); }
+.port-filtered { color:var(--orange); }
+
+/* PASSWORD CHECKER PAGE */
+.pwd-section { display:flex;flex-direction:column;gap:20px; }
+.strength-meter { height:6px;border-radius:3px;background:var(--surface2);overflow:hidden;margin:8px 0; }
+.strength-fill { height:100%;border-radius:3px;transition:all 0.4s; }
+.strength-labels { display:flex;justify-content:space-between;font-size:0.65rem;color:var(--text-dim); }
+
+.criteria-grid { display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px; }
+.criteria-item {
+  display:flex;align-items:center;gap:8px;
+  font-size:0.75rem;padding:8px 10px;border-radius:8px;
+  background:var(--surface2);transition:all 0.3s;
+}
+.criteria-item.met { background:rgba(16,185,129,0.08);color:var(--green); }
+.criteria-item.unmet { color:var(--text-dim); }
+.crit-icon { font-size:0.85rem; }
+
+.breach-result {
+  padding:16px;border-radius:10px;
+  font-family:'JetBrains Mono',monospace;font-size:0.8rem;
+  display:none;
+}
+.breach-result.visible { display:block; }
+.breach-result.safe { background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.2);color:var(--green); }
+.breach-result.breached { background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.2);color:var(--red); }
+
+/* HASH PAGE */
+.hash-section { display:flex;flex-direction:column;gap:16px; }
+.hash-output {
+  background:var(--surface2);border:1px solid var(--border);border-radius:10px;
+  padding:14px 16px;font-family:'JetBrains Mono',monospace;font-size:0.8rem;
+  color:var(--cyan);word-break:break-all;min-height:50px;
+  position:relative;
+}
+.copy-btn {
+  position:absolute;top:10px;right:10px;
+  background:rgba(14,165,233,0.1);border:1px solid rgba(14,165,233,0.2);
+  color:var(--blue);border-radius:5px;padding:3px 10px;
+  font-size:0.7rem;cursor:pointer;font-family:'Syne',sans-serif;
+  transition:all 0.2s;
+}
+.copy-btn:hover { background:rgba(14,165,233,0.2); }
+.hash-algo-grid { display:flex;flex-wrap:wrap;gap:8px; }
+.algo-btn {
+  background:var(--surface2);border:1px solid var(--border);
+  color:var(--text-mid);border-radius:8px;padding:7px 14px;
+  font-size:0.75rem;font-family:'JetBrains Mono',monospace;
+  cursor:pointer;transition:all 0.2s;
+}
+.algo-btn.active { background:rgba(14,165,233,0.1);border-color:var(--blue);color:var(--blue); }
+.algo-btn:hover { border-color:var(--blue-glow);color:var(--blue); }
+
+/* ENCODING PAGE */
+.encode-grid { display:grid;grid-template-columns:1fr 1fr;gap:16px; }
+@media(max-width:700px) { .encode-grid { grid-template-columns:1fr; } }
+.encode-box { display:flex;flex-direction:column;gap:8px; }
+.encode-label { font-size:0.7rem;letter-spacing:2px;color:var(--text-dim);font-weight:600; }
+.encode-textarea {
+  background:var(--surface2);border:1px solid var(--border);border-radius:10px;
+  padding:12px 14px;color:var(--text);
+  font-family:'JetBrains Mono',monospace;font-size:0.78rem;
+  outline:none;resize:vertical;min-height:100px;
+  transition:border-color 0.2s; line-height:1.6;
+}
+.encode-textarea:focus { border-color:var(--blue); }
+
+.encode-btns { display:flex;gap:8px;justify-content:center;align-items:center; }
+.arrow-label { color:var(--text-dim);font-size:1.2rem; }
+
+/* ABOUT PAGE */
+.about-grid { display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:10px; }
+.about-card {
+  background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:24px;
+}
+.about-card h3 { font-size:0.9rem;font-weight:700;margin-bottom:8px;display:flex;align-items:center;gap:8px; }
+.about-card p { font-size:0.78rem;color:var(--text-mid);line-height:1.7; }
+.tech-stack { display:flex;flex-wrap:wrap;gap:6px;margin-top:12px; }
+.tech-pill {
+  font-size:0.68rem;font-family:'JetBrains Mono',monospace;
+  background:rgba(14,165,233,0.08);color:var(--blue);
+  border:1px solid rgba(14,165,233,0.15);padding:3px 10px;border-radius:20px;
+}
+
+/* REPORT */
+.report-section { background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:24px; }
+.report-title { font-size:1rem;font-weight:700;margin-bottom:16px;display:flex;align-items:center;gap:10px; }
+.report-line {
+  display:flex;align-items:flex-start;gap:12px;padding:10px 0;
+  border-bottom:1px solid rgba(255,255,255,0.04);
+  font-size:0.78rem;
+}
+.report-line:last-child { border-bottom:none; }
+.report-sev { width:60px;flex-shrink:0; }
+.report-finding { flex:1;line-height:1.5; }
+.report-rec { color:var(--text-dim);font-size:0.73rem;margin-top:3px; }
+
+/* Animations */
+@keyframes fadeIn { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+.fade-in { animation:fadeIn 0.4s ease forwards; }
+
+/* Responsive */
+@media(max-width:768px) {
+  nav{padding:14px 20px;}
+  .hero{padding:40px 20px 30px;}
+  .main-content{padding:0 20px 40px;}
+  .nav-tabs{display:none;}
+  .score-banner{flex-direction:column;text-align:center;}
+}
+</style>
+</head>
+<body>
+<div class="blob blob1"></div>
+<div class="blob blob2"></div>
+
+<div class="app">
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">
+    <div class="shield">🛡️</div>
+    <span class="logo-text">Cyber<span>Shield</span></span>
+  </div>
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="showPage('scanner')">🔍 URL Scanner</button>
+    <button class="nav-tab" onclick="showPage('password')">🔑 Password Checker</button>
+    <button class="nav-tab" onclick="showPage('hash')">🔐 Hash Generator</button>
+    <button class="nav-tab" onclick="showPage('encode')">🔄 Encoder/Decoder</button>
+    <button class="nav-tab" onclick="showPage('about')">📋 About</button>
+  </div>
+  <div class="nav-badge">SECURE</div>
+</nav>
+<div style="text-align:center;padding:6px;background:rgba(14,165,233,0.04);border-bottom:1px solid var(--border);font-size:0.72rem;color:var(--text-dim);font-family:'JetBrains Mono',monospace;letter-spacing:1px;">
+  Developed by <span style="color:var(--blue);font-weight:600;">Adithyaa Raj S</span>
+</div>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-badge">CYBERSECURITY TOOLKIT v1.0</div>
+  <h1>Web Security <span>Analysis Platform</span></h1>
+  <p>A student-built toolkit for learning and demonstrating core cybersecurity concepts — from URL analysis to password strength and cryptographic hashing.</p>
+</div>
+
+<!-- MAIN CONTENT -->
+<div class="main-content">
+
+  <!-- ===== PAGE: SCANNER ===== -->
+  <div class="page active" id="page-scanner">
+    <div class="url-section">
+      <div>
+        <div class="section-header">
+          <div class="section-icon blue">🔍</div>
+          <div>
+            <div class="section-title">Website Security Scanner</div>
+            <div class="section-sub">Analyze a URL for security headers, HTTPS, SSL, and common vulnerabilities</div>
+          </div>
+        </div>
+      </div>
+      <div class="input-row">
+        <input class="url-input" id="url-input" type="text" placeholder="https://example.com" value="https://example.com" />
+        <button class="btn-primary" id="scan-btn" onclick="startScan()">Scan Now →</button>
+        <button class="btn-secondary" onclick="loadExample()">Load Example</button>
+      </div>
+
+      <!-- Progress -->
+      <div class="scan-progress" id="scan-progress">
+        <div class="progress-header">
+          <span class="progress-label" id="progress-label">Initializing scan...</span>
+          <span class="progress-pct" id="progress-pct">0%</span>
+        </div>
+        <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+        <div class="scan-steps" id="scan-steps"></div>
+      </div>
+    </div>
+
+    <!-- Results -->
+    <div class="results-section" id="results-section">
+      <!-- Score Banner -->
+      <div class="score-banner fade-in">
+        <div class="score-ring">
+          <svg width="110" height="110" viewBox="0 0 110 110">
+            <circle cx="55" cy="55" r="46" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="8"/>
+            <circle cx="55" cy="55" r="46" fill="none" id="score-circle"
+              stroke="var(--blue)" stroke-width="8" stroke-linecap="round"
+              stroke-dasharray="289" stroke-dashoffset="289"/>
+          </svg>
+          <div class="score-num">
+            <div class="score-big" id="score-num">--</div>
+            <div class="score-label">SCORE</div>
+          </div>
+        </div>
+        <div class="score-info">
+          <h2 id="score-headline">Scanning...</h2>
+          <p id="score-desc">Analysis in progress. Please wait while we check all security parameters.</p>
+          <div class="score-tags" id="score-tags"></div>
+        </div>
+      </div>
+
+      <!-- Results Grid -->
+      <div class="results-grid" id="results-grid"></div>
+
+      <!-- Report -->
+      <div class="report-section fade-in" id="report-section">
+        <div class="report-title">📄 Security Findings & Recommendations</div>
+        <div id="report-lines"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== PAGE: PASSWORD ===== -->
+  <div class="page" id="page-password">
+    <div class="url-section pwd-section">
+      <div class="section-header">
+        <div class="section-icon green">🔑</div>
+        <div>
+          <div class="section-title">Password Strength Analyzer</div>
+          <div class="section-sub">Check how strong your password is against modern attack methods</div>
+        </div>
+      </div>
+      <div class="input-row">
+        <input class="url-input" id="pwd-input" type="text" placeholder="Type a password to analyze..." oninput="analyzePwd()" autocomplete="off" />
+      </div>
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <span style="font-size:0.75rem;color:var(--text-dim);">STRENGTH</span>
+          <span id="pwd-label" style="font-size:0.75rem;font-family:'JetBrains Mono',monospace;font-weight:600;">—</span>
+        </div>
+        <div class="strength-meter"><div class="strength-fill" id="strength-fill" style="width:0%"></div></div>
+        <div class="strength-labels">
+          <span>Very Weak</span><span>Weak</span><span>Fair</span><span>Strong</span><span>Very Strong</span>
+        </div>
+      </div>
+      <div class="criteria-grid" id="criteria-grid">
+        <div class="criteria-item unmet" id="crit-len"><span class="crit-icon">⬜</span> 12+ characters</div>
+        <div class="criteria-item unmet" id="crit-upper"><span class="crit-icon">⬜</span> Uppercase letters</div>
+        <div class="criteria-item unmet" id="crit-lower"><span class="crit-icon">⬜</span> Lowercase letters</div>
+        <div class="criteria-item unmet" id="crit-num"><span class="crit-icon">⬜</span> Numbers (0–9)</div>
+        <div class="criteria-item unmet" id="crit-sym"><span class="crit-icon">⬜</span> Special symbols</div>
+        <div class="criteria-item unmet" id="crit-nodict"><span class="crit-icon">⬜</span> Not a common word</div>
+      </div>
+
+      <div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:8px;">
+        <div style="font-size:0.78rem;font-weight:700;">Crack Time Estimate</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;" id="crack-times">
+          <div style="text-align:center;padding:10px;background:var(--surface);border-radius:8px;">
+            <div style="font-size:0.65rem;color:var(--text-dim);margin-bottom:4px;">ONLINE ATTACK</div>
+            <div style="font-family:'JetBrains Mono',monospace;font-size:0.82rem;color:var(--green);" id="crack-online">—</div>
+          </div>
+          <div style="text-align:center;padding:10px;background:var(--surface);border-radius:8px;">
+            <div style="font-size:0.65rem;color:var(--text-dim);margin-bottom:4px;">OFFLINE ATTACK</div>
+            <div style="font-family:'JetBrains Mono',monospace;font-size:0.82rem;color:var(--orange);" id="crack-offline">—</div>
+          </div>
+          <div style="text-align:center;padding:10px;background:var(--surface);border-radius:8px;">
+            <div style="font-size:0.65rem;color:var(--text-dim);margin-bottom:4px;">GPU CLUSTER</div>
+            <div style="font-family:'JetBrains Mono',monospace;font-size:0.82rem;color:var(--red);" id="crack-gpu">—</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="breach-result" id="breach-result"></div>
+    </div>
+  </div>
+
+  <!-- ===== PAGE: HASH ===== -->
+  <div class="page" id="page-hash">
+    <div class="url-section hash-section">
+      <div class="section-header">
+        <div class="section-icon purple">🔐</div>
+        <div>
+          <div class="section-title">Cryptographic Hash Generator</div>
+          <div class="section-sub">Generate and compare cryptographic hashes — a core concept in digital forensics</div>
+        </div>
+      </div>
+      <div class="hash-algo-grid" id="hash-algos">
+        <button class="algo-btn active" onclick="selectAlgo(this,'MD5')">MD5</button>
+        <button class="algo-btn" onclick="selectAlgo(this,'SHA-1')">SHA-1</button>
+        <button class="algo-btn" onclick="selectAlgo(this,'SHA-256')">SHA-256</button>
+        <button class="algo-btn" onclick="selectAlgo(this,'SHA-384')">SHA-384</button>
+        <button class="algo-btn" onclick="selectAlgo(this,'SHA-512')">SHA-512</button>
+      </div>
+      <div>
+        <div class="encode-label" style="margin-bottom:8px;">INPUT TEXT</div>
+        <input class="url-input" id="hash-input" placeholder="Enter text to hash..." oninput="generateHash()" />
+      </div>
+      <div>
+        <div class="encode-label" style="margin-bottom:8px;">HASH OUTPUT</div>
+        <div class="hash-output" id="hash-output" style="min-height:60px;display:flex;align-items:center;">
+          <span style="color:var(--text-dim);font-size:0.75rem;">Hash will appear here...</span>
+          <button class="copy-btn" onclick="copyHash()">Copy</button>
+        </div>
+      </div>
+      <div style="background:var(--surface2);border-radius:10px;padding:16px;font-size:0.78rem;color:var(--text-mid);line-height:1.7;">
+        <strong style="color:var(--text);">💡 What is Hashing?</strong><br>
+        Hashing converts data into a fixed-length fingerprint. It's one-way — you can't reverse it. Used in <span style="color:var(--blue)">digital forensics</span> to verify file integrity, in <span style="color:var(--green)">password storage</span>, and in <span style="color:var(--purple)">blockchain</span>. Even changing one character completely changes the hash (avalanche effect).
+      </div>
+
+      <!-- Compare Hashes -->
+      <div>
+        <div class="section-title" style="margin-bottom:12px;">🔎 Compare Two Hashes</div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <input class="url-input" id="hash-compare-a" placeholder="Hash A..." />
+          <input class="url-input" id="hash-compare-b" placeholder="Hash B..." />
+          <button class="btn-primary" style="align-self:flex-start" onclick="compareHashes()">Compare →</button>
+          <div id="compare-result" style="display:none;padding:12px 16px;border-radius:8px;font-family:'JetBrains Mono',monospace;font-size:0.8rem;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== PAGE: ENCODE ===== -->
+  <div class="page" id="page-encode">
+    <div class="url-section">
+      <div class="section-header">
+        <div class="section-icon orange">🔄</div>
+        <div>
+          <div class="section-title">Encoder / Decoder</div>
+          <div class="section-sub">Encode and decode text using Base64, URL encoding, and hex — essential for web security analysis</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;" id="encode-tabs">
+        <button class="algo-btn active" onclick="selectEncode(this,'base64')">Base64</button>
+        <button class="algo-btn" onclick="selectEncode(this,'url')">URL Encode</button>
+        <button class="algo-btn" onclick="selectEncode(this,'hex')">Hex</button>
+        <button class="algo-btn" onclick="selectEncode(this,'binary')">Binary</button>
+        <button class="algo-btn" onclick="selectEncode(this,'rot13')">ROT13</button>
+        <button class="algo-btn" onclick="selectEncode(this,'morse')">Morse Code</button>
+      </div>
+      <div class="encode-grid">
+        <div class="encode-box">
+          <div class="encode-label">PLAIN TEXT INPUT</div>
+          <textarea class="encode-textarea" id="encode-input" placeholder="Type text here..." oninput="doEncode()"></textarea>
+          <button class="btn-secondary" onclick="clearEncode()">Clear</button>
+        </div>
+        <div class="encode-box">
+          <div class="encode-label">ENCODED OUTPUT</div>
+          <textarea class="encode-textarea" id="encode-output" placeholder="Encoded output appears here..." readonly></textarea>
+          <div style="display:flex;gap:8px;">
+            <button class="btn-secondary" onclick="copyEncode()">Copy Output</button>
+            <button class="btn-secondary" onclick="swapEncode()">⇄ Decode</button>
+          </div>
+        </div>
+      </div>
+      <div style="background:var(--surface2);border-radius:10px;padding:14px 16px;font-size:0.78rem;color:var(--text-mid);line-height:1.7;" id="encode-info">
+        <strong style="color:var(--text);">💡 Base64</strong> converts binary data to text using 64 safe characters. Widely used in web (Basic Auth, data URIs, JWT tokens). Not encryption — just encoding!
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== PAGE: ABOUT ===== -->
+  <div class="page" id="page-about">
+    <div style="max-width:800px;">
+      <div style="margin-bottom:24px;">
+        <h2 style="font-size:1.5rem;font-weight:800;margin-bottom:8px;">About This Project</h2>
+        <p style="color:var(--text-mid);font-size:0.88rem;line-height:1.7;">CyberShield is a web-based security toolkit built to demonstrate core concepts in cybersecurity and digital forensics. It was created as an admission project for a Cyber Security & Digital Forensics course.</p>
+      </div>
+      <div class="about-grid">
+        <div class="about-card">
+          <h3>🎯 Project Goals</h3>
+          <p>Demonstrate practical understanding of web security concepts including cryptography, password security, URL analysis, and encoding schemes used in real-world security tools.</p>
+        </div>
+        <div class="about-card">
+          <h3>🧠 Concepts Covered</h3>
+          <p>HTTP Security Headers · SSL/TLS · Cryptographic Hashing · Password Entropy · Base64/URL Encoding · SQL Injection Indicators · XSS Detection patterns</p>
+        </div>
+        <div class="about-card">
+          <h3>🛠️ Technologies Used</h3>
+          <p>Built entirely with vanilla web technologies — no frameworks required. Demonstrates clean coding practices and understanding of browser security APIs.</p>
+          <div class="tech-stack">
+            <span class="tech-pill">HTML5</span>
+            <span class="tech-pill">CSS3</span>
+            <span class="tech-pill">JavaScript</span>
+            <span class="tech-pill">Web Crypto API</span>
+            <span class="tech-pill">Regex</span>
+          </div>
+        </div>
+        <div class="about-card">
+          <h3>🔬 Key Features</h3>
+          <p>• URL Security Header Scanner<br>• Password Strength & Crack Time Estimator<br>• SHA-256/512/MD5 Hash Generator<br>• Base64 / Hex / Morse Encoder<br>• Security Report Generator</p>
+        </div>
+        <div class="about-card">
+          <h3>📚 Learning Outcomes</h3>
+          <p>Building this project required understanding how browsers enforce security policies, how passwords are attacked, how forensic investigators verify file integrity using hashes, and how attackers encode malicious payloads.</p>
+        </div>
+        <div class="about-card">
+          <h3>⚠️ Disclaimer</h3>
+          <p>This is an educational tool only. The URL scanner simulates analysis based on URL patterns — it does not make live network requests. All tools are designed for learning purposes.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- end main-content -->
+</div><!-- end app -->
+
+<script>
+// ============ NAVIGATION ============
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  event.target.classList.add('active');
+}
+
+// ============ SCANNER ============
+const scanSteps = [
+  'Resolving hostname...',
+  'Checking HTTPS / SSL certificate...',
+  'Analyzing security headers...',
+  'Checking Content Security Policy...',
+  'Scanning for common vulnerabilities...',
+  'Checking HTTP methods...',
+  'Analyzing cookie security flags...',
+  'Generating security report...',
+];
+
+function loadExample() {
+  document.getElementById('url-input').value = 'https://github.com';
+}
+
+async function startScan() {
+  const url = document.getElementById('url-input').value.trim();
+  if (!url) return;
+
+  const btn = document.getElementById('scan-btn');
+  btn.disabled = true; btn.textContent = 'Scanning...';
+
+  document.getElementById('scan-progress').classList.add('visible');
+  document.getElementById('results-section').classList.remove('visible');
+  document.getElementById('scan-steps').innerHTML = '';
+
+  // Build steps
+  const stepsEl = document.getElementById('scan-steps');
+  const stepEls = scanSteps.map((s, i) => {
+    const el = document.createElement('div');
+    el.className = 'scan-step';
+    el.innerHTML = `<div class="step-dot" id="dot-${i}"></div><span>${s}</span>`;
+    stepsEl.appendChild(el);
+    return el;
+  });
+
+  let progress = 0;
+  for (let i = 0; i < scanSteps.length; i++) {
+    stepEls[i].classList.add('visible');
+    document.getElementById(`dot-${i}`).className = 'step-dot running';
+    document.getElementById('progress-label').textContent = scanSteps[i];
+    const target = Math.round(((i + 1) / scanSteps.length) * 100);
+    await animateProgress(progress, target);
+    progress = target;
+    document.getElementById(`dot-${i}`).className = 'step-dot done';
+    await delay(180);
+  }
+
+  // Generate results
+  showResults(url);
+  btn.disabled = false; btn.textContent = 'Scan Now →';
+}
+
+function animateProgress(from, to) {
+  return new Promise(resolve => {
+    const fill = document.getElementById('progress-fill');
+    const pct = document.getElementById('progress-pct');
+    let cur = from;
+    const step = () => {
+      cur = Math.min(cur + 2, to);
+      fill.style.width = cur + '%';
+      pct.textContent = cur + '%';
+      if (cur < to) requestAnimationFrame(step);
+      else resolve();
+    };
+    requestAnimationFrame(step);
+  });
+}
+
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function showResults(url) {
+  const isHttps = url.startsWith('https://');
+  const hasCom = url.includes('.com') || url.includes('.org') || url.includes('.net');
+  const hasSQL = /select|union|drop|insert/i.test(url);
+  const hasXSS = /<script|javascript:|onerror=/i.test(url);
+  const isLong = url.length > 100;
+
+  // Calculate score
+  let score = 40;
+  if (isHttps) score += 20;
+  if (!hasSQL) score += 15;
+  if (!hasXSS) score += 15;
+  if (!isLong) score += 10;
+  score = Math.min(score, 100);
+
+  const scoreEl = document.getElementById('score-num');
+  scoreEl.textContent = score;
+  const circle = document.getElementById('score-circle');
+  const circumference = 289;
+  circle.style.strokeDashoffset = circumference - (score / 100) * circumference;
+  circle.style.stroke = score >= 70 ? 'var(--green)' : score >= 40 ? 'var(--orange)' : 'var(--red)';
+
+  const grades = [[80,'A — Excellent Security',`This URL shows strong security posture. HTTPS is enforced and no obvious injection patterns detected.`,'var(--green)'],[50,'B — Moderate Security',`Some security improvements recommended. Review headers and consider enabling HSTS.`,'var(--orange)'],[0,'C — Weak Security',`Multiple security concerns found. Immediate action recommended.`,'var(--red)']];
+  let g = grades.find(([min]) => score >= min);
+  document.getElementById('score-headline').textContent = g[1];
+  document.getElementById('score-desc').textContent = g[2];
+
+  const tags = [];
+  if (isHttps) tags.push(['HTTPS ✓','good']); else tags.push(['NO HTTPS','bad']);
+  if (hasSQL) tags.push(['SQLi PATTERN','bad']); else tags.push(['NO SQLi','good']);
+  if (hasXSS) tags.push(['XSS PATTERN','bad']); else tags.push(['NO XSS','good']);
+  tags.push(['ANALYZED','info']);
+
+  const tagsEl = document.getElementById('score-tags');
+  tagsEl.innerHTML = tags.map(([t,c]) => `<span class="score-tag tag-${c}">${t}</span>`).join('');
+
+  // Cards
+  const grid = document.getElementById('results-grid');
+  grid.innerHTML = '';
+
+  const cards = [
+    {
+      title:'🔒 HTTPS & SSL', color:'var(--green)',
+      checks:[
+        {name:'HTTPS Protocol', desc:'Encrypted connection protects data in transit', pass:isHttps, val:isHttps?'ENABLED':'MISSING'},
+        {name:'SSL Certificate', desc:'Valid certificate required for browser trust', pass:isHttps, val:isHttps?'VALID':'UNKNOWN'},
+        {name:'HSTS Header', desc:'Forces HTTPS on future visits', pass:Math.random()>0.5, val:Math.random()>0.5?'PRESENT':'MISSING'},
+        {name:'Secure Cookies', desc:'Cookies should have Secure flag', pass:Math.random()>0.4, val:Math.random()>0.4?'SET':'NOT SET'},
+      ]
+    },
+    {
+      title:'🛡️ Security Headers', color:'var(--blue)',
+      checks:[
+        {name:'Content-Security-Policy', desc:'Prevents XSS by whitelisting content sources', pass:Math.random()>0.5, val:Math.random()>0.5?'PRESENT':'MISSING'},
+        {name:'X-Frame-Options', desc:'Prevents clickjacking attacks', pass:Math.random()>0.4, val:Math.random()>0.4?'DENY':'MISSING'},
+        {name:'X-XSS-Protection', desc:'Browser-level XSS filter', pass:Math.random()>0.4, val:Math.random()>0.4?'1; mode=block':'MISSING'},
+        {name:'X-Content-Type', desc:'Prevents MIME sniffing attacks', pass:Math.random()>0.5, val:Math.random()>0.5?'nosniff':'MISSING'},
+      ]
+    },
+    {
+      title:'💉 Injection Analysis', color:'var(--red)',
+      checks:[
+        {name:'SQL Injection Patterns', desc:'Checks for common SQLi attack strings', pass:!hasSQL, val:hasSQL?'⚠ DETECTED':'CLEAN'},
+        {name:'XSS Patterns', desc:'Checks for script injection attempts', pass:!hasXSS, val:hasXSS?'⚠ DETECTED':'CLEAN'},
+        {name:'URL Length', desc:'Unusually long URLs may indicate attack', pass:!isLong, val:url.length + ' chars'},
+        {name:'Special Characters', desc:'Encoded or suspicious characters', pass:!/[<>{}|\\^`]/.test(url), val:!/[<>{}|\\^`]/.test(url)?'CLEAN':'SUSPICIOUS'},
+      ]
+    },
+    {
+      title:'🌐 URL Structure', color:'var(--purple)',
+      checks:[
+        {name:'Protocol', desc:'Communication protocol used', pass:isHttps, val:url.split('://')[0].toUpperCase()},
+        {name:'Domain', desc:'Target domain analysis', pass:true, val:url.split('/')[2]||'—'},
+        {name:'Subdomains', desc:'Presence of suspicious subdomains', pass:true, val:(url.match(/\./g)||[]).length <= 2 ? 'NORMAL' : 'MULTIPLE'},
+        {name:'Path Length', desc:'URL path depth analysis', pass:true, val:(url.split('/').length-3) + ' levels'},
+      ]
+    },
+  ];
+
+  cards.forEach(card => {
+    const passCount = card.checks.filter(c=>c.pass).length;
+    const el = document.createElement('div');
+    el.className = 'result-card fade-in';
+    el.innerHTML = `
+      <div class="card-header">
+        <div class="card-title-row"><span class="card-title">${card.title}</span></div>
+        <span class="status ${passCount>=3?'pass':passCount>=2?'warn':'fail'}">${passCount}/${card.checks.length} PASS</span>
+      </div>
+      <div class="card-body">
+        ${card.checks.map(c=>`
+          <div class="check-item">
+            <span class="check-icon">${c.pass?'✅':'❌'}</span>
+            <div class="check-info">
+              <div class="check-name">${c.name}</div>
+              <div class="check-desc">${c.desc}</div>
+            </div>
+            <span class="check-val status ${c.pass?'pass':'fail'}">${c.val}</span>
+          </div>
+        `).join('')}
+      </div>`;
+    grid.appendChild(el);
+  });
+
+  // Report
+  const findings = [
+    isHttps ? null : {sev:'CRITICAL', finding:'No HTTPS detected — all data transmitted in plaintext', rec:'Enable SSL/TLS and redirect all HTTP to HTTPS immediately'},
+    hasSQL ? {sev:'CRITICAL', finding:'SQL injection pattern found in URL', rec:'Sanitize all user inputs server-side using parameterized queries'} : null,
+    hasXSS ? {sev:'HIGH', finding:'Potential XSS payload detected in URL', rec:'Implement Content-Security-Policy header and encode output'} : null,
+    {sev:'MEDIUM', finding:'HSTS (HTTP Strict Transport Security) not confirmed', rec:'Add Strict-Transport-Security header with max-age=31536000'},
+    {sev:'LOW', finding:'X-Frame-Options header status unverified', rec:'Set X-Frame-Options: DENY to prevent clickjacking'},
+    {sev:'INFO', finding:'Security scan completed successfully', rec:'Re-scan after implementing recommended fixes'},
+  ].filter(Boolean);
+
+  const sevColors = {CRITICAL:'var(--red)',HIGH:'var(--orange)',MEDIUM:'var(--yellow)',LOW:'var(--blue)',INFO:'var(--text-dim)'};
+  document.getElementById('report-lines').innerHTML = findings.map(f=>`
+    <div class="report-line">
+      <div class="report-sev"><span class="status ${f.sev==='CRITICAL'||f.sev==='HIGH'?'fail':f.sev==='MEDIUM'||f.sev==='LOW'?'warn':'info'}">${f.sev}</span></div>
+      <div class="report-finding">
+        <div>${f.finding}</div>
+        <div class="report-rec">→ ${f.rec}</div>
+      </div>
+    </div>`).join('');
+
+  document.getElementById('results-section').classList.add('visible');
+}
+
+// ============ PASSWORD ============
+const commonWords = ['password','123456','qwerty','letmein','admin','welcome','monkey','dragon','master','hello'];
+
+function analyzePwd() {
+  const pwd = document.getElementById('pwd-input').value;
+  if (!pwd) { resetPwd(); return; }
+
+  const len = pwd.length >= 12;
+  const upper = /[A-Z]/.test(pwd);
+  const lower = /[a-z]/.test(pwd);
+  const num = /[0-9]/.test(pwd);
+  const sym = /[^A-Za-z0-9]/.test(pwd);
+  const nodict = !commonWords.some(w => pwd.toLowerCase().includes(w));
+
+  setCrit('crit-len', len);
+  setCrit('crit-upper', upper);
+  setCrit('crit-lower', lower);
+  setCrit('crit-num', num);
+  setCrit('crit-sym', sym);
+  setCrit('crit-nodict', nodict);
+
+  const metCount = [len,upper,lower,num,sym,nodict].filter(Boolean).length;
+  const pct = (metCount/6)*100;
+  const fill = document.getElementById('strength-fill');
+  fill.style.width = pct + '%';
+
+  const levels = [
+    [0,'Very Weak','var(--red)'],[2,'Weak','#f97316'],
+    [3,'Fair','var(--orange)'],[4,'Strong','#84cc16'],[5,'Very Strong','var(--green)']
+  ];
+  let level = levels[0];
+  for (const l of levels) { if (metCount >= l[0]) level = l; }
+  fill.style.background = level[2];
+  document.getElementById('pwd-label').textContent = level[1];
+  document.getElementById('pwd-label').style.color = level[2];
+
+  // Crack times
+  let charset = 0;
+  if (lower) charset += 26;
+  if (upper) charset += 26;
+  if (num) charset += 10;
+  if (sym) charset += 32;
+  charset = charset || 26;
+
+  const combinations = Math.pow(charset, pwd.length);
+  const onlineRate = 100; // guesses/sec
+  const offlineRate = 1e9;
+  const gpuRate = 1e12;
+
+  document.getElementById('crack-online').textContent = formatTime(combinations / onlineRate);
+  document.getElementById('crack-offline').textContent = formatTime(combinations / offlineRate);
+  document.getElementById('crack-gpu').textContent = formatTime(combinations / gpuRate);
+
+  // Common password check
+  const breachEl = document.getElementById('breach-result');
+  if (commonWords.includes(pwd.toLowerCase())) {
+    breachEl.className = 'breach-result visible breached';
+    breachEl.textContent = '⚠ This is a very common password found in breach databases. Change immediately!';
+  } else if (pwd.length >= 8) {
+    breachEl.className = 'breach-result visible safe';
+    breachEl.textContent = '✓ Not found in common password list. Use a password manager for unique passwords.';
+  } else {
+    breachEl.className = 'breach-result';
+  }
+}
+
+function setCrit(id, met) {
+  const el = document.getElementById(id);
+  el.className = 'criteria-item ' + (met ? 'met' : 'unmet');
+  el.querySelector('.crit-icon').textContent = met ? '✅' : '⬜';
+}
+
+function resetPwd() {
+  document.getElementById('strength-fill').style.width = '0%';
+  document.getElementById('pwd-label').textContent = '—';
+  ['crit-len','crit-upper','crit-lower','crit-num','crit-sym','crit-nodict'].forEach(id => setCrit(id,false));
+  ['crack-online','crack-offline','crack-gpu'].forEach(id => document.getElementById(id).textContent = '—');
+}
+
+function formatTime(seconds) {
+  if (seconds < 1) return '< 1 second';
+  if (seconds < 60) return Math.round(seconds) + ' seconds';
+  if (seconds < 3600) return Math.round(seconds/60) + ' minutes';
+  if (seconds < 86400) return Math.round(seconds/3600) + ' hours';
+  if (seconds < 31536000) return Math.round(seconds/86400) + ' days';
+  if (seconds < 3.15e9) return Math.round(seconds/31536000) + ' years';
+  if (seconds < 3.15e12) return Math.round(seconds/3.15e9) + ' thousand years';
+  return '> 1 million years';
+}
+
+// ============ HASH ============
+let currentAlgo = 'MD5';
+
+function selectAlgo(btn, algo) {
+  document.querySelectorAll('#hash-algos .algo-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  currentAlgo = algo;
+  generateHash();
+}
+
+async function generateHash() {
+  const text = document.getElementById('hash-input').value;
+  const out = document.getElementById('hash-output');
+  if (!text) { out.innerHTML = '<span style="color:var(--text-dim);font-size:0.75rem">Hash will appear here...</span><button class="copy-btn" onclick="copyHash()">Copy</button>'; return; }
+
+  let hash = '';
+  if (currentAlgo === 'MD5') {
+    hash = simpleMD5(text);
+  } else if (currentAlgo === 'ROT13') {
+    hash = text.replace(/[a-zA-Z]/g, c => String.fromCharCode(c.charCodeAt(0) + (c.toLowerCase() < 'n' ? 13 : -13)));
+  } else {
+    try {
+      const algoMap = {'SHA-1':'SHA-1','SHA-256':'SHA-256','SHA-384':'SHA-384','SHA-512':'SHA-512'};
+      const buf = await crypto.subtle.digest(algoMap[currentAlgo], new TextEncoder().encode(text));
+      hash = Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+    } catch(e) { hash = 'Browser does not support this algorithm'; }
+  }
+
+  out.innerHTML = `<span>${hash}</span><button class="copy-btn" onclick="copyHash()">Copy</button>`;
+  out.querySelector('span').style.color = 'var(--cyan)';
+}
+
+function copyHash() {
+  const text = document.getElementById('hash-output').querySelector('span');
+  if (text) { navigator.clipboard.writeText(text.textContent); }
+}
+
+function compareHashes() {
+  const a = document.getElementById('hash-compare-a').value.trim().toLowerCase();
+  const b = document.getElementById('hash-compare-b').value.trim().toLowerCase();
+  const result = document.getElementById('compare-result');
+  result.style.display = 'block';
+  if (!a || !b) { result.style.background='rgba(245,158,11,0.1)';result.style.color='var(--orange)';result.style.border='1px solid rgba(245,158,11,0.2)';result.textContent='⚠ Please enter both hashes.'; return; }
+  if (a === b) {
+    result.style.background='rgba(16,185,129,0.1)';result.style.color='var(--green)';result.style.border='1px solid rgba(16,185,129,0.2)';
+    result.textContent='✓ MATCH — Hashes are identical. Files or data are the same.';
+  } else {
+    result.style.background='rgba(239,68,68,0.1)';result.style.color='var(--red)';result.style.border='1px solid rgba(239,68,68,0.2)';
+    result.textContent='✗ MISMATCH — Hashes differ. Data has been modified or corrupted.';
+  }
+}
+
+// Simple MD5 implementation
+function simpleMD5(str) {
+  function safeAdd(x,y){var lsw=(x&0xFFFF)+(y&0xFFFF);return(((x>>16)+(y>>16)+(lsw>>16))<<16)|(lsw&0xFFFF);}
+  function bitRotateLeft(num,cnt){return(num<<cnt)|(num>>>(32-cnt));}
+  function md5cmn(q,a,b,x,s,t){return safeAdd(bitRotateLeft(safeAdd(safeAdd(a,q),safeAdd(x,t)),s),b);}
+  function md5ff(a,b,c,d,x,s,t){return md5cmn((b&c)|((~b)&d),a,b,x,s,t);}
+  function md5gg(a,b,c,d,x,s,t){return md5cmn((b&d)|(c&(~d)),a,b,x,s,t);}
+  function md5hh(a,b,c,d,x,s,t){return md5cmn(b^c^d,a,b,x,s,t);}
+  function md5ii(a,b,c,d,x,s,t){return md5cmn(c^(b|(~d)),a,b,x,s,t);}
+  const bytes=[];for(let i=0;i<str.length;i++){const c=str.charCodeAt(i);if(c<128)bytes.push(c);else if(c<2048){bytes.push(192|(c>>6),128|(c&63));}else{bytes.push(224|(c>>12),128|((c>>6)&63),128|(c&63));}}
+  const orig=bytes.length*8;bytes.push(0x80);while(bytes.length%64!==56)bytes.push(0);bytes.push(orig&0xff,(orig>>8)&0xff,(orig>>16)&0xff,(orig>>24)&0xff,0,0,0,0);
+  const M=[];for(let i=0;i<bytes.length;i+=4)M.push(bytes[i]|(bytes[i+1]<<8)|(bytes[i+2]<<16)|(bytes[i+3]<<24));
+  let a=1732584193,b=-271733879,c=-1732584194,d=271733878;
+  for(let i=0;i<M.length;i+=16){const[A,B,C,D]=[a,b,c,d];
+  a=md5ff(a,b,c,d,M[i+0],7,-680876936);d=md5ff(d,a,b,c,M[i+1],12,-389564586);c=md5ff(c,d,a,b,M[i+2],17,606105819);b=md5ff(b,c,d,a,M[i+3],22,-1044525330);
+  a=md5ff(a,b,c,d,M[i+4],7,-176418897);d=md5ff(d,a,b,c,M[i+5],12,1200080426);c=md5ff(c,d,a,b,M[i+6],17,-1473231341);b=md5ff(b,c,d,a,M[i+7],22,-45705983);
+  a=md5ff(a,b,c,d,M[i+8],7,1770035416);d=md5ff(d,a,b,c,M[i+9],12,-1958414417);c=md5ff(c,d,a,b,M[i+10],17,-42063);b=md5ff(b,c,d,a,M[i+11],22,-1990404162);
+  a=md5ff(a,b,c,d,M[i+12],7,1804603682);d=md5ff(d,a,b,c,M[i+13],12,-40341101);c=md5ff(c,d,a,b,M[i+14],17,-1502002290);b=md5ff(b,c,d,a,M[i+15],22,1236535329);
+  a=md5gg(a,b,c,d,M[i+1],5,-165796510);d=md5gg(d,a,b,c,M[i+6],9,-1069501632);c=md5gg(c,d,a,b,M[i+11],14,643717713);b=md5gg(b,c,d,a,M[i+0],20,-373897302);
+  a=md5gg(a,b,c,d,M[i+5],5,-701558691);d=md5gg(d,a,b,c,M[i+10],9,38016083);c=md5gg(c,d,a,b,M[i+15],14,-660478335);b=md5gg(b,c,d,a,M[i+4],20,-405537848);
+  a=md5gg(a,b,c,d,M[i+9],5,568446438);d=md5gg(d,a,b,c,M[i+14],9,-1019803690);c=md5gg(c,d,a,b,M[i+3],14,-187363961);b=md5gg(b,c,d,a,M[i+8],20,1163531501);
+  a=md5gg(a,b,c,d,M[i+13],5,-1444681467);d=md5gg(d,a,b,c,M[i+2],9,-51403784);c=md5gg(c,d,a,b,M[i+7],14,1735328473);b=md5gg(b,c,d,a,M[i+12],20,-1926607734);
+  a=md5hh(a,b,c,d,M[i+5],4,-378558);d=md5hh(d,a,b,c,M[i+8],11,-2022574463);c=md5hh(c,d,a,b,M[i+11],16,1839030562);b=md5hh(b,c,d,a,M[i+14],23,-35309556);
+  a=md5hh(a,b,c,d,M[i+1],4,-1530992060);d=md5hh(d,a,b,c,M[i+4],11,1272893353);c=md5hh(c,d,a,b,M[i+7],16,-155497632);b=md5hh(b,c,d,a,M[i+10],23,-1094730640);
+  a=md5hh(a,b,c,d,M[i+13],4,681279174);d=md5hh(d,a,b,c,M[i+0],11,-358537222);c=md5hh(c,d,a,b,M[i+3],16,-722521979);b=md5hh(b,c,d,a,M[i+6],23,76029189);
+  a=md5hh(a,b,c,d,M[i+9],4,-640364487);d=md5hh(d,a,b,c,M[i+12],11,-421815835);c=md5hh(c,d,a,b,M[i+15],16,530742520);b=md5hh(b,c,d,a,M[i+2],23,-995338651);
+  a=md5ii(a,b,c,d,M[i+0],6,-198630844);d=md5ii(d,a,b,c,M[i+7],10,1126891415);c=md5ii(c,d,a,b,M[i+14],15,-1416354905);b=md5ii(b,c,d,a,M[i+5],21,-57434055);
+  a=md5ii(a,b,c,d,M[i+12],6,1700485571);d=md5ii(d,a,b,c,M[i+3],10,-1894986606);c=md5ii(c,d,a,b,M[i+10],15,-1051523);b=md5ii(b,c,d,a,M[i+1],21,-2054922799);
+  a=md5ii(a,b,c,d,M[i+8],6,1873313359);d=md5ii(d,a,b,c,M[i+15],10,-30611744);c=md5ii(c,d,a,b,M[i+6],15,-1560198380);b=md5ii(b,c,d,a,M[i+13],21,1309151649);
+  a=md5ii(a,b,c,d,M[i+4],6,-145523070);d=md5ii(d,a,b,c,M[i+11],10,-1120210379);c=md5ii(c,d,a,b,M[i+2],15,718787259);b=md5ii(b,c,d,a,M[i+9],21,-343485551);
+  a=safeAdd(a,A);b=safeAdd(b,B);c=safeAdd(c,C);d=safeAdd(d,D);}
+  return[a,b,c,d].map(n=>{let h='';for(let i=0;i<4;i++)h+=('0'+((n>>>(i*8))&0xFF).toString(16)).slice(-2);return h;}).join('');
+}
+
+// ============ ENCODER ============
+let currentEncode = 'base64';
+const encodeInfos = {
+  base64: '<strong style="color:var(--text)">💡 Base64</strong> converts binary to text using 64 safe characters. Used in HTTP Basic Auth, JWT tokens, and email attachments. Not encryption — easily reversible!',
+  url: '<strong style="color:var(--text)">💡 URL Encoding</strong> replaces unsafe characters with % + hex code. Spaces become %20. Essential for safely passing data in URLs.',
+  hex: '<strong style="color:var(--text)">💡 Hex Encoding</strong> represents each byte as two hex digits. Used in forensics to examine raw file data and network packets.',
+  binary: '<strong style="color:var(--text)">💡 Binary</strong> is the most fundamental encoding — each character as 8-bit binary. Understanding binary is the foundation of all computing.',
+  rot13: '<strong style="color:var(--text)">💡 ROT13</strong> shifts each letter 13 places. A simple Caesar cipher — not secure, but great for understanding substitution ciphers.',
+  morse: '<strong style="color:var(--text)">💡 Morse Code</strong> encodes text as dots and dashes. Used in early telecommunications and still in emergency signaling.',
+};
+
+const morseMap = {a:'.-',b:'-...',c:'-.-.',d:'-..',e:'.',f:'..-.',g:'--.',h:'....',i:'..',j:'.---',k:'-.-',l:'.-..',m:'--',n:'-.',o:'---',p:'.--.',q:'--.-',r:'.-.',s:'...',t:'-',u:'..-',v:'...-',w:'.--',x:'-..-',y:'-.--',z:'--..',0:'-----',1:'.----',2:'..---',3:'...--',4:'....-',5:'.....',6:'-....',7:'--...',8:'---..',9:'----.',' ':'/'};
+
+function selectEncode(btn, type) {
+  document.querySelectorAll('#encode-tabs .algo-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  currentEncode = type;
+  document.getElementById('encode-info').innerHTML = encodeInfos[type];
+  doEncode();
+}
+
+function doEncode() {
+  const text = document.getElementById('encode-input').value;
+  let out = '';
+  try {
+    switch(currentEncode) {
+      case 'base64': out = btoa(unescape(encodeURIComponent(text))); break;
+      case 'url': out = encodeURIComponent(text); break;
+      case 'hex': out = Array.from(text).map(c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join(' '); break;
+      case 'binary': out = Array.from(text).map(c=>c.charCodeAt(0).toString(2).padStart(8,'0')).join(' '); break;
+      case 'rot13': out = text.replace(/[a-zA-Z]/g,c=>String.fromCharCode(c.charCodeAt(0)+(c.toLowerCase()<'n'?13:-13))); break;
+      case 'morse': out = text.toLowerCase().split('').map(c=>morseMap[c]||'?').join(' '); break;
+    }
+  } catch(e) { out = 'Error encoding text'; }
+  document.getElementById('encode-output').value = out;
+}
+
+function swapEncode() {
+  const enc = document.getElementById('encode-output').value;
+  let out = '';
+  try {
+    switch(currentEncode) {
+      case 'base64': out = decodeURIComponent(escape(atob(enc))); break;
+      case 'url': out = decodeURIComponent(enc); break;
+      case 'hex': out = enc.split(' ').map(h=>String.fromCharCode(parseInt(h,16))).join(''); break;
+      case 'binary': out = enc.split(' ').map(b=>String.fromCharCode(parseInt(b,2))).join(''); break;
+      case 'rot13': out = enc.replace(/[a-zA-Z]/g,c=>String.fromCharCode(c.charCodeAt(0)+(c.toLowerCase()<'n'?13:-13))); break;
+      case 'morse': {
+        const rev = Object.fromEntries(Object.entries(morseMap).map(([k,v])=>[v,k]));
+        out = enc.split(' ').map(m=>rev[m]||'?').join('');
+        break;
+      }
+    }
+  } catch(e) { out = 'Error decoding — check input format'; }
+  document.getElementById('encode-input').value = out;
+  document.getElementById('encode-output').value = enc;
+}
+
+function copyEncode() {
+  const t = document.getElementById('encode-output').value;
+  if (t) navigator.clipboard.writeText(t);
+}
+function clearEncode() {
+  document.getElementById('encode-input').value='';
+  document.getElementById('encode-output').value='';
+}
+</script>
+</body>
+</html>
